@@ -1,261 +1,4 @@
-import { useEffect, useState } from 'react';
-import { OfflineIndicator } from './components/OfflineIndicator';
-import { PWAInstallButton } from './components/PWAInstallButton';
-import { livros, normalizar, type Livro } from './data/livros';
-
-type TabKey = 'pesquisar' | 'catalogo' | 'reflexao';
-
-function Expander({
-  title,
-  defaultExpanded = false,
-  children,
-}: {
-  title: string;
-  defaultExpanded?: boolean;
-  children: React.ReactNode;
-}) {
-  const [open, setOpen] = useState(defaultExpanded);
-
-  return (
-    <div className="st-expander">
-      <button
-        type="button"
-        className="st-expander-summary"
-        aria-expanded={open}
-        onClick={() => setOpen((prev) => !prev)}
-      >
-        <span>{title}</span>
-        <span className={`st-expander-chevron ${open ? 'open' : ''}`}>▼</span>
-      </button>
-      {open && <div className="st-expander-body">{children}</div>}
-    </div>
-  );
-}
-
-export function App() {
-  const [activeTab, setActiveTab] = useState<TabKey>('pesquisar');
-  const [pesquisa, setPesquisa] = useState('');
-  const [obraEscolhida, setObraEscolhida] = useState(livros[0].titulo);
-  const [reflexao, setReflexao] = useState('');
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('polegares_catalogo_v1', JSON.stringify(livros));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, []);
-
-  const pesquisaLimpa = pesquisa.trim();
-  const termo = normalizar(pesquisa);
-
-  const encontrados: Livro[] = pesquisaLimpa
-    ? livros.filter((livro) => {
-        const texto = normalizar(
-          `${livro.titulo} ${livro.autor} ${livro.temas} ${livro.resumo}`
-        );
-        return texto.includes(termo);
-      })
-    : [];
-
-  const livroEscolhido =
-    livros.find((livro) => livro.titulo === obraEscolhida) ?? livros[0];
-
-  const handleDownloadReflexao = () => {
-    const conteudo =
-      'FILOSOFIA EM REDE\n\n' +
-      'Obra: ' +
-      obraEscolhida +
-      '\n\n' +
-      'Problema: ' +
-      livroEscolhido.problema +
-      '\n\n' +
-      'Reflexão:\n' +
-      reflexao;
-
-    const blob = new Blob([conteudo], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'reflexao_filosofica.txt';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  };
-
-  const scholarQuery = pesquisaLimpa
-    ? new URLSearchParams({ q: pesquisa }).toString()
-    : '';
-
-  return (
-    <>
-      <header className="app-header-bar">
-        <img
-         src="/polegares-app/icons/icon-192.png"
-          alt="Logo Polegares"
-          className="app-header-logo"
-        />
-        <PWAInstallButton />
-      </header>
-
-      <main className="main-container">
-        <div className="logo-row">
-          <div className="logo-center">
-            <img src="/polegares-app/icons/icon-512.png" alt="Logomarca Polegares" />
-          </div>
-        </div>
-
-        <div className="titulo-polegares">Polegares</div>
-
-        <div className="citacao-serres">
-          “Um pouco de ruído, o menor elemento do acaso, transforma um sistema
-          ou ordem em outro.”
-          <br />— Michel Serres
-        </div>
-
-        <div className="descricao-app">
-          Letramento digital e aproximação com a leitura filosófica. Explore as
-          obras disponíveis na biblioteca da escola Campos Brasil, conheça seus
-          autores e investigue problemas filosóficos.
-        </div>
-
-        <hr className="st-divider" />
-
-        <div className="st-tabs" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'pesquisar'}
-            className={`st-tab-btn ${activeTab === 'pesquisar' ? 'active' : ''}`}
-            onClick={() => setActiveTab('pesquisar')}
-          >
-            🔎 Pesquisar
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'catalogo'}
-            className={`st-tab-btn ${activeTab === 'catalogo' ? 'active' : ''}`}
-            onClick={() => setActiveTab('catalogo')}
-          >
-            📚 Catálogo completo
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'reflexao'}
-            className={`st-tab-btn ${activeTab === 'reflexao' ? 'active' : ''}`}
-            onClick={() => setActiveTab('reflexao')}
-          >
-            ✍️ Reflexão filosófica
-          </button>
-        </div>
-
-        {activeTab === 'pesquisar' && (
-          <section role="tabpanel">
-            <h2 className="st-header">Pesquisar na biblioteca</h2>
-
-            <label htmlFor="pesquisa_principal" className="st-field-label">
-              Digite um tema, autor ou título:
-            </label>
-            <input
-              id="pesquisa_principal"
-              type="text"
-              className="st-input"
-              placeholder="Ex.: liberdade, poder, ética, Platão"
-              value={pesquisa}
-              onChange={(e) => setPesquisa(e.target.value)}
-            />
-
-            {pesquisaLimpa && (
-              <>
-                {encontrados.length > 0 ? (
-                  <>
-                    <div className="st-alert st-alert-success">
-                      {encontrados.length} obra(s) encontrada(s).
-                    </div>
-
-                    {encontrados.map((livro) => (
-                      <Expander
-                        key={livro.titulo}
-                        title={`📖 ${livro.titulo}`}
-                        defaultExpanded={true}
-                      >
-                        <p>
-                          <strong>Autor:</strong> {livro.autor}
-                        </p>
-                        <p>
-                          <strong>Temas:</strong> {livro.temas}
-                        </p>
-
-                        <h3 className="st-subheader">Apresentação da obra</h3>
-                        <p>{livro.resumo}</p>
-
-                        <h3 className="st-subheader">Problema norteador</h3>
-                        <div className="st-alert st-alert-info">
-                          {livro.problema}
-                        </div>
-
-                        <h3 className="st-subheader">A palavra do professor</h3>
-                        <p>
-                          Espaço destinado à explicação e à orientação de leitura
-                          do professor.
-                        </p>
-
-                        <p>
-                          📍 Consulte esta obra na biblioteca física da escola.
-                        </p>
-                      </Expander>
-                    ))}
-                  </>
-                ) : (
-                  <div className="st-alert st-alert-warning">
-                    Nenhuma obra encontrada. Experimente outro tema ou autor.
-                  </div>
-                )}
-              </>
-            )}
-
-            <hr className="st-divider" />
-
-            <h3 className="st-subheader">Aprofunde sua pesquisa</h3>
-            <div className="st-link-list">
-              {pesquisaLimpa && (
-                <a
-                  href={`https://scholar.google.com/scholar?${scholarQuery}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="st-link"
-                >
-                  Pesquisar no Google Acadêmico
-                </a>
-              )}
-              <a
-                href="https://search.scielo.org/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="st-link"
-              >
-                Consultar a SciELO
-              </a>
-            </div>
-          </section>
-        )}
-
-        {activeTab === 'catalogo' && (
-          <section role="tabpanel">
-            <h2 className="st-header">Catálogo da biblioteca</h2>
-            <p>Total de obras cadastradas: {livros.length}</p>
-
-            {livros.map((livro, index) => (
-              <Expander
-                key={livro.titulo}
-                title={`${index + 1}. ${livro.titulo}`}
-                defaultExpanded={false}
-              >
-                <p>
-                  <strong>Autor:</strong> {livro.autor}
+               <strong>Autor:</strong> {livro.autor}
                 </p>
                 <p>
                   <strong>Temas:</strong> {livro.temas}
@@ -285,6 +28,7 @@ export function App() {
             <select
               id="select_obra"
               className="st-select"
+              disabled={enviando}
               value={obraEscolhida}
               onChange={(e) => setObraEscolhida(e.target.value)}
             >
@@ -306,10 +50,26 @@ export function App() {
               id="texto_reflexao"
               className="st-textarea"
               placeholder="Apresente sua ideia, desenvolva argumentos e relacione sua resposta à leitura."
+              maxLength={4000}
+              disabled={enviando}
               value={reflexao}
               onChange={(e) => setReflexao(e.target.value)}
             />
 
+            <p>Não inclua nome, turma, contatos ou outras informações pessoais. O envio é voluntário.</p>
+            <label>
+              <input type="checkbox" checked={consentimento} disabled={enviando}
+                onChange={(e) => setConsentimento(e.target.checked)} />{' '}
+              Concordo com o envio para avaliação e possível publicação pública sem identificação.
+            </label>
+            <div>
+              <button type="button" className="st-button"
+                disabled={enviando || !consentimento || !reflexao.trim()}
+                onClick={handleEnviarReflexao}>
+                {enviando ? 'Enviando...' : 'Enviar minha reflexão'}
+              </button>
+            </div>
+            {mensagem && <div role="status" className={`st-alert ${erroEnvio ? 'st-alert-warning' : 'st-alert-success'}`}>{mensagem}</div>}
             {reflexao.trim() && (
               <button
                 type="button"
@@ -324,6 +84,18 @@ export function App() {
 
         <hr className="st-divider" />
 
+        {activeTab === 'mural' && (
+          <section role="tabpanel">
+            <h2 className="st-header">Mural de reflexões filosóficas</h2>
+            <p>Reflexões selecionadas para publicação, sem identificação dos estudantes.</p>
+            {estadoMural && <p role="status">{estadoMural}</p>}
+            {publicacoes.map((item) => (
+              <Expander key={item.id} title={item.obra} defaultExpanded={true}>
+                <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{item.reflexao}</p>
+              </Expander>
+            ))}
+          </section>
+        )}
         <h2 className="st-header">📂 Materiais digitais da biblioteca</h2>
         <p>Nenhum PDF disponível na pasta principal.</p>
 
